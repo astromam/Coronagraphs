@@ -129,8 +129,9 @@ if __name__ == '__main__':
     obst = 0.30 # 0.35  # Lyot fractional inner/obscuration diameter
     # mB = 3.9 # Lyot focal plane mask diameter in lam_ref/D
     lyot_diameter = D * diam
-    charge = 6
-
+    charge = 2
+    spider_width = 0.5 # 0.01
+    
     disp = 0 # 5e6  # dispersion mas/mu e.g 8e7 ou 80e6 = 80 mas / 1e-6 m
     fpm_dec_mas = 0 # 2 # psf to fpm decentering in mas
     ls_ape = 0 # 1  # lyot stop angular position error in degres
@@ -235,7 +236,7 @@ if __name__ == '__main__':
     lyot_stop = hci.make_shifted_aperture(
         hci.make_rotated_aperture(
             hci.make_obstructed_circular_aperture(
-                D * diam, obst/diam, num_spiders=6, spider_width=0.01),
+                D * diam, obst/diam, num_spiders=6, spider_width=spider_width),
             np.pi/2. - ls_ape_rad), [ls_hoe * scl, ls_voe * scl])(pupil_grid)
     
     t_p = hci.make_shifted_aperture(
@@ -484,6 +485,7 @@ if __name__ == '__main__':
                     'PSCL':(pscale,'plate scale in mas'),
                     # 'SFPM':(mB,'FPM (LMBD/D), first focal plane'),
                     'VTXC':(charge,'vortex charge'),
+                    'LSPW':(spider_width, 'Lyot mask spider width'),
                     'FDIA':(diam,'fractional pup. diameter'),
                     'OBST':(obst,'fractional obscuration'),
                     'OPDS':(opd_set,'opd set creation date'),
