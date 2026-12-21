@@ -1725,7 +1725,7 @@ if test_scale_Pupil:
     
     scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     
-    fig = plt.figure(41, (20, 5))
+    fig = plt.figure(41, (30, 3.5))
     plt.clf()
     im = plt.imshow(np.log10(poly_corono_image1_scale_Pupil_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
     plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(scale_Pupil_t)), labels=scale_Pupil_t_str)
