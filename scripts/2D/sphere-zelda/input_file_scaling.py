@@ -30,7 +30,7 @@ syst = sys.platform
 ### Parameters
 """
 # spatial sampling
-nPup   = 100   # pupil
+nPup   = 400   # pupil
 
 # simulation configuration   
 saxofudge    = 1. #80/120.
@@ -46,7 +46,7 @@ if saxomap_i <= saxomap_f:
 else:
     raise NameError('initial saxo map (saxomap_i={0}) must be smaller than final saxo map (saxomap_f={1})!'.format(saxomap_i, saxomap_f))
 
-do_sav = True
+do_sav = False
 do_disp = False
 
 #%%
@@ -75,7 +75,8 @@ beta_wfs = 1./0.6
 # simulation case and directory
 if user == 'mndiaye':
     if syst == 'darwin':
-        fdir = Path('~/OneDrive - Université Nice Sophia Antipolis/data/Coronagraphs').expanduser()
+        # fdir = Path('~/OneDrive - Université Nice Sophia Antipolis/data/Coronagraphs').expanduser()
+        fdir = Path('/Users/mndiaye/scratch/data/Coronagraphs/').expanduser()
         sim_case = 'test' # 'test' or 'server'
     elif syst == 'linux':
         fdir = Path('/scratch/{0}/data/Coronagraphs/'.format(user)).resolve()
@@ -133,6 +134,8 @@ fpath_LyotStop2d      = fdir_pupils / fname_LyotStop2d
 ### Filenames for the sources to save
 """
 fname2_Apod2d          = f'SPHERE_APO1_field_transmission_map_nPup{nPup:04d}.fits'
+fname2_Apod2d_intensity= f'SPHERE_APO1_intensity_transmission_map_nPup{nPup:04d}.fits'
+
 fname2_Apod2d_OPDmapnm = f'apo_substrate_D1_nPup{nPup:04d}.fits'
 fname2_Ampmap2d        = f'2018-04-03_night_sphere_pupil_clear_sky_FeII_field_nPup{nPup:04d}.fits'
 fname2_SAXOmapnm3d     = f'2018-04-04T00-41-34-saxo_residual_turbulence_time30.0sec_seeing{seeing:.1f}as_tiptilt1_gains0_fitting1_alias1_nPup{nPup:04d}.fits'
@@ -153,6 +156,8 @@ fname2_LyotStop2d      = f'sphere_stop_ST_ALC2_nPup{nPup:04d}.fits'
 
 # old directory
 fpath2_Apod2d          = fdir_pupils / fname2_Apod2d
+fpath2_Apod2d_intensity= fdir_pupils / fname2_Apod2d_intensity
+
 fpath2_Apod2d_OPDmapnm = fdir_pupils / fname2_Apod2d_OPDmapnm
 fpath2_Ampmap2d        = fdir_zelda / fname2_Ampmap2d
 fpath2_ZELDAmapnm3d    = fdir_zelda / fname2_ZELDAmapnm3d   
@@ -170,6 +175,8 @@ Pupil2d = aperture.vlt_pupil(nPup, nPup, dead_actuator_diameter=0)
 Apod2d_tmp = fits.getdata(fpath_Apod2d)
 Apod2d = imutils.scale(Apod2d_tmp, 0, new_dim=(nPup,nPup), method='interp')
 
+Apod2d_intensity = np.abs(Apod2d)
+
 ### Apodization OPD map
 Apod2d_OPDmapnm_tmp = fits.getdata(fpath_Apod2d_OPDmapnm)
 Apod2d_OPDmapnm_tmp[np.isnan(Apod2d_OPDmapnm_tmp)] = 0
@@ -184,14 +191,14 @@ ZELDAmapnm3d_tmp = fits.getdata(fpath_ZELDAmapnm3d)[imap0]
 ZELDAmapnm3d     = imutils.scale(ZELDAmapnm3d_tmp, 0, new_dim=(nPup,nPup), method='interp')
 
 ### SAXO maps
-t0 = time.time()
-SAXOmapnm3d_tmp = fits.getdata(fpath_SAXOmapnm3d)[:nmap,:,:]
-#nmap = np.shape(SAXOmapnm3d_tmp)[0]
-SAXOmapnm3d = np.empty((nmap, nPup, nPup))
-for imap in range(nmap): 
-    SAXOmapnm3d[imap] = imutils.scale(SAXOmapnm3d_tmp[imap], 0, new_dim=(nPup,nPup), method='interp')
-t1 = time.time()
-print(f'scaling time for nmap={nmap}: {t1-t0:.2f}s')
+# t0 = time.time()
+# SAXOmapnm3d_tmp = fits.getdata(fpath_SAXOmapnm3d)[:nmap,:,:]
+# #nmap = np.shape(SAXOmapnm3d_tmp)[0]
+# SAXOmapnm3d = np.empty((nmap, nPup, nPup))
+# for imap in range(nmap): 
+#     SAXOmapnm3d[imap] = imutils.scale(SAXOmapnm3d_tmp[imap], 0, new_dim=(nPup,nPup), method='interp')
+# t1 = time.time()
+# print(f'scaling time for nmap={nmap}: {t1-t0:.2f}s')
         
 ### Lyot Stop
 LyotStop2d_tmp = fits.getdata(fpath_LyotStop2d)
@@ -205,6 +212,8 @@ LyotStop2d     = imutils.scale(LyotStop2d_tmp, 0, new_dim=(nPup,nPup), method='i
 
 if do_sav:
     fits.writeto(fpath2_Apod2d, Apod2d, overwrite=True)
+    fits.writeto(fpath2_Apod2d_intensity, Apod2d_intensity, overwrite=True)
+    
     fits.writeto(fpath2_Apod2d_OPDmapnm, Apod2d_OPDmapnm, overwrite=True)    
     fits.writeto(fpath2_Ampmap2d, Ampmap2d, overwrite=True)
     fits.writeto(fpath2_ZELDAmapnm3d, ZELDAmapnm3d, overwrite=True)
