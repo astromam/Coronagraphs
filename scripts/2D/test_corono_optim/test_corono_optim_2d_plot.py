@@ -127,7 +127,7 @@ if True:
     test_scale_Pupil = True
     scale_Pupil_tot0 = 0.01*nPup0 #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.0 #int(0.005*nPup0) #np.sqrt(shift_x**2+shift_y**2)
     
-    nscale_Pupil = 9
+    nscale_Pupil = 5
     scale_Pupil_max = int(scale_Pupil_tot0) #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.
     scale_Pupil_t = (scale_Pupil_max/(nscale_Pupil//2))*(np.arange(nscale_Pupil)-nscale_Pupil//2)
 
@@ -201,58 +201,82 @@ ylim_max0 = 1e-3
 
 #%%
 """
-### FFT scale padded
+### FFT scale padded - code generated with google AI mode
 """
 
-def _nearest_even(val: float) -> int:
-    """Rounds a positive float to the nearest even integer (minimum 2)."""
-    return max(2, int(round(val / 2.0)) * 2)
+def resize_fft_even(image: np.ndarray, scale: float) -> np.ndarray:
+    """Redimensionne une image carrée (taille paire) selon un facteur `scale` via FFT
 
-def fft_scale_image_even(img: np.ndarray, scale_y: float, scale_x: float = None) -> np.ndarray:
+    en forçant une dimension de sortie paire (centrage exact entre 4 pixels).
     """
-    Scales a 2D grayscale or 3D RGB/RGBA image using Fourier resampling,
-    guaranteeing even output height and width.
-    """
-    if scale_x is None:
-        scale_x = scale_y
+    h, w = image.shape[:2]
 
-    orig_dtype = img.dtype
-    h, w = img.shape[:2]
+    if h != w or h % 2 != 0:
+        raise ValueError(
+            "L'image initiale doit être carrée avec des dimensions paires."
+        )
+    if scale <= 0:
+        raise ValueError(
+            "Le facteur de redimensionnement doit être strictement positif."
+        )
 
-    # Snap target dimensions to the nearest even integer
-    new_h = _nearest_even(h * scale_y)
-    new_w = _nearest_even(w * scale_x)
+    # Calcul de la nouvelle dimension en l'arrondissant à l'entier pair le plus proche
+    new_size = max(2, int(2 * round((h * scale) / 2)))
 
-    arr = img.astype(np.float64)
+    if new_size == h:
+        return image.copy()
 
-    # Resample along height (axis 0), then width (axis 1)
-    scaled = resample(arr, new_h, axis=0)
-    scaled = resample(scaled, new_w, axis=1)
+    # Gestion des images en niveaux de gris (2D) et couleur (3D)
+    is_color = image.ndim == 3
+    channels = image.shape[2] if is_color else 1
+    img_3d = image[:, :, np.newaxis] if not is_color else image
 
-    if np.issubdtype(orig_dtype, np.integer):
-        info = np.iinfo(orig_dtype)
-        scaled = np.clip(np.round(scaled), info.min, info.max)
+    resized_channels = []
 
-    return scaled.astype(orig_dtype)
+    for c in range(channels):
+        # 1. FFT 2D et centrage du spectre (fréquence 0 en h//2, w//2)
+        f = np.fft.fft2(img_3d[:, :, c])
+        f_shift = np.fft.fftshift(f)
 
-def fft_scale_padded_even(img: np.ndarray, scale: float, pad_fraction: float = 0.1) -> np.ndarray:
-    h, w = img.shape[:2]
-    pad_h = int(round(h * pad_fraction))
-    pad_w = int(round(w * pad_fraction))
+        if new_size > h:
+            # --- AGRANDISSEMENT (Zero-padding) ---
+            pad = (new_size - h) // 2
 
-    pad_width = ((pad_h, pad_h), (pad_w, pad_w)) + ((0, 0),) * (img.ndim - 2)
-    padded = np.pad(img, pad_width, mode="reflect")
+            # Répartition symétrique de la fréquence de Nyquist (indice 0)
+            f_shift[0, :] *= 0.5
+            f_shift[:, 0] *= 0.5
 
-    # Scale the padded image (also snapped to even dimensions)
-    scaled_padded = fft_scale_image_even(padded, scale)
+            f_new = np.zeros((new_size, new_size), dtype=complex)
+            f_new[pad : pad + h, pad : pad + h] = f_shift
 
-    # Ensure the final cropped output has strictly even dimensions
-    out_pad_h = int(round(pad_h * scale))
-    out_pad_w = int(round(pad_w * scale))
-    out_h = _nearest_even(h * scale)
-    out_w = _nearest_even(w * scale)
+            # Duplication de la composante de Nyquist sur le bord opposé
+            f_new[pad + h, pad : pad + h] = f_shift[0, :]
+            f_new[pad : pad + h, pad + h] = f_shift[:, 0]
+            f_new[pad + h, pad + h] = f_shift[0, 0]
 
-    return scaled_padded[out_pad_h : out_pad_h + out_h, out_pad_w : out_pad_w + out_w]
+        else:
+            # --- RÉDUCTION (Troncature fréquentielle) ---
+            crop = (h - new_size) // 2
+            f_new = f_shift[crop : crop + new_size, crop : crop + new_size].copy()
+
+            # Annulation de la nouvelle bordure de Nyquist pour garantir un signal réel pur
+            f_new[0, :] = 0
+            f_new[:, 0] = 0
+
+        # 2. Décentrage, FFT inverse et mise à l'échelle énergétique réelle
+        f_ishift = np.fft.ifftshift(f_new)
+        img_back = np.fft.ifft2(f_ishift)
+
+        # On utilise le ratio effectif (new_size / h)**2 plutôt que scale**2
+        # pour compenser l'arrondi à l'entier pair
+        effective_scale_sq = (new_size / h) ** 2
+        img_real = np.real(img_back) * effective_scale_sq
+
+        resized_channels.append(img_real)
+
+    result = np.stack(resized_channels, axis=-1)
+    return result[:, :, 0] if not is_color else result
+
 
 
 #%%
@@ -742,20 +766,24 @@ if test_shift_LyotStop:
 """
 if test_scale_Pupil:
     
-    poly_direct_image1_scale_Pupil = np.zeros((nscale_Pupil**2, nImg2dbis, nImg2dbis))
-    poly_corono_image1_scale_Pupil = np.zeros((nscale_Pupil**2, nImg2dbis, nImg2dbis))
+    poly_direct_image1_scale_Pupil = np.zeros((nscale_Pupil, nImg2dbis, nImg2dbis))
+    poly_corono_image1_scale_Pupil = np.zeros((nscale_Pupil, nImg2dbis, nImg2dbis))
     
     xidr = np.zeros((2*nPup,2*nPup), dtype='float64')
     xyp = (nPup/(2*nPup))*(np.arange(2*nPup)-2*nPup//2+1/2)
     xxp, yyp  = np.meshgrid(xyp, xyp)
     
+    Pupil2d_scale_t = np.zeros((nscale_Pupil, nPup, nPup))
+    LyotStop2d_scale_t = np.zeros((nscale_Pupil, nPup, nPup))
+    
     for iscale_Pupil, scale_Pupil in enumerate(scale_Pupil_t):
         
             scale_Pupil_all = 1. + scale_Pupil/nPup0
             print(scale_Pupil_all)          
-
-            Pupil2d_scale = fft_scale_padded_even(Pupil2d, scale_Pupil_all)
-            LyotStop2d_scale = fft_scale_padded_even(LyotStop2d, scale_Pupil_all)
+            
+            Pupil2d_scale = resize_fft_even(Pupil2d, scale_Pupil_all)
+            LyotStop2d_scale = resize_fft_even(LyotStop2d, scale_Pupil_all)
+            
             
             dims_ini = Pupil2d.shape[0]
             dims_end = Pupil2d_scale.shape[0]
@@ -770,6 +798,8 @@ if test_scale_Pupil:
                 Pupil2d_scale_ana = Pupil2d_scale[ini0:end0,ini0:end0]
                 LyotStop2d_scale_ana = LyotStop2d_scale[ini0:end0,ini0:end0]
 
+            Pupil2d_scale_t[iscale_Pupil] = Pupil2d_scale_ana
+            LyotStop2d_scale_t[iscale_Pupil] = LyotStop2d_scale_ana
             
             params_scale_Pupil    = coro.update_params(params, rMask = rMask*(nPup/nPup0), nlam=nlambis, Fmax2d = Fmax2dbis*(nPup/nPupLS), nImg2d = nImg2dbis, 
                                                        Pupil2d = Pupil2d_scale_ana, LyotStop2d = LyotStop2d_scale_ana)
@@ -1381,7 +1411,7 @@ if np.abs(rMask-rMask0) > 0.001:
 
 values_scale_Pupil = range(nscale_Pupil)
 colors_scale_Pupil = plt.cm.rainbow_r(np.linspace(0,1,nscale_Pupil))
-scale_Pupil_t_str = [f'{1+i/nPup0:.4f}' for i in scale_Pupil_t]
+scale_Pupil_t_str = [f'{1+i/nPup0:.3f}' for i in scale_Pupil_t]
 
 # plt.semilogy(r_lamD,poly_corono_prf_avg,label=f'rMask={rMask:.3f}$\lambda_0$/D', color=colortest)
 
@@ -1562,7 +1592,7 @@ if test_scale_Pupil:
                 color = colortest, ls ='-', marker ='x')
     
     
-    plt.xlabel('Pupil diameter scaling factor [%]')
+    plt.xlabel('Pupil diameter scaling factor')
     plt.ylabel(r'Averaged intensity in log scale')
     #plt.axvline(x=(corono3.lam0-bw/2)*wv*1e6, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
     #plt.axvline(x=(corono3.lam0+bw/2)*wv*1e6, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
@@ -1693,7 +1723,7 @@ if test_scale_Pupil:
     fpath = fdir_pdf / fname
     
     
-    scale_Pupil_t_str = [f'{(1+i/nPup0):.4f}' for i in scale_Pupil_t]
+    scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     
     fig = plt.figure(41, (20, 5))
     plt.clf()
@@ -1709,6 +1739,44 @@ if test_scale_Pupil:
     plt.tight_layout()
     plt.savefig(str(fpath), bbox_inches='tight')
 
+#%%
+"""
+### Display of the coronagraphic images for all the Pupil and LyotStop scale
+"""
+if test_scale_Pupil:
+    #poly_corono_image1_shift_all = poly_corono_image1_shift.reshape((nImg2dbis*nshift, nImg2dbis*nshift))
+    Pupil_scale_all = np.zeros((2*nPup, nscale_Pupil*nPup))
+    
+    for iscale_Pupil, scale_Pupil in enumerate(scale_Pupil_t):
+            
+        scale_Pupil_all = 1. + scale_Pupil/nPup0
+            
+        beg_x = iscale_Pupil*nPup
+        end_x = (iscale_Pupil+1)*nPup
+
+        Pupil_scale_all[0:nPup, beg_x:end_x]= Pupil2d_scale_t[iscale_Pupil]-Pupil2d
+        Pupil_scale_all[nPup:, beg_x:end_x]= LyotStop2d_scale_t[iscale_Pupil]-LyotStop2d
+    
+    
+    fname = fname_gen + '_pupil_scale_Pupil_all.pdf'
+    fpath = fdir_pdf / fname
+    
+    
+    scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
+    
+    fig = plt.figure(42, (20, 5))
+    plt.clf()
+    im = plt.imshow(Pupil_scale_all, vmin = -1, vmax = 1, cmap = cm.inferno, origin='lower')
+    plt.xticks(nPup//2+nPup*np.arange(len(scale_Pupil_t)), labels=scale_Pupil_t_str)
+    plt.yticks(nPup//2+nPup*np.arange(len([1])), labels=[""])
+    plt.xlabel('Pupil diameter scaling factor')
+    #plt.ylabel('Lyot stop scale in % of pupil diameter along y-axis')
+    plt.vlines(x=nPup*np.arange(len(scale_Pupil_t)), ymin=0, ymax=Pupil_scale_all.shape[0]-1, colors='w') 
+    plt.hlines(y=nPup*np.arange(len([1])), xmin=0, xmax=Pupil_scale_all.shape[0]-1, colors='w') 
+    cbar_ax = fig.add_axes([0.925, 0.175, 0.03, 0.775])
+    fig.colorbar(im, cax=cbar_ax, label='Normalized intensity in log scale')
+    plt.tight_layout()
+    plt.savefig(str(fpath), bbox_inches='tight')
 
 
 #%%
