@@ -50,7 +50,8 @@ import xaosim
 """
 pupil_name = 'vlt_btw_compass'
 do_dead_act = False
-nArr_arr = np.array([100, 200, 256, 300, 400, 512, 600, 800, 1024, 1200, 1600, 2048]) #384 np.array([800]) #
+#nArr_arr = np.array([100, 200, 256, 300, 400, 512, 600, 800, 1024, 1200, 1600, 2048]) #384 np.array([800]) #
+nArr_arr = np.array([400]) #
 
 red_factor = 0.995
 
