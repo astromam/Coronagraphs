@@ -48,7 +48,7 @@ if True:
     #nPup = corono0.params['nPup']
     red_factor = 1.0 # 0.99
     nPup0 = 400 # 506
-    nExt = 50 #int(0.05*nPup0)
+    nExt = 50 # 50 #int(0.05*nPup0)
     nPup = nPup0 + nExt
     nFPM = 50
     Fmax2d = 75 # 
@@ -71,7 +71,7 @@ if True:
     cDarkHole = 8.0
     
     # tau (integrated Pupil transmission)
-    tau   = 0.756 # 0.500 # 0.700 #  0.756/0.954 
+    tau   = 0.500 #0.756 # 0.500 # 0.700 #  0.756/0.954 
     
     # CtrBtwnPix2
 
@@ -80,19 +80,17 @@ if True:
     Pupil2dSym  = False # set it True only for optimization
     LSRobustness = True
 
-
+    # Shift Pupil
     test_shift_Pupil = False
     shift_Pupil_tot0 = 0.01*nPup0 #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.0 #int(0.005*nPup0) #np.sqrt(shift_x**2+shift_y**2)
     alpha0_Pupil = 0 # np.pi/3 # np.arctan2(shift_x, shift_y)
     shift_Pupil_y0 = shift_Pupil_tot0*np.cos(alpha0_Pupil)
     shift_Pupil_x0 = shift_Pupil_tot0*np.sin(alpha0_Pupil)
 
-    # shift_x0 = 0
-    # shift_y0 = 1
     test_flip_Pupil_x = False
     test_flip_Pupil_y = False
     
-    nshift_Pupil = 3
+    nshift_Pupil = 9
     shift_Pupil_max = int(shift_Pupil_tot0) #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.
     shift_Pupil_xy_t = (shift_Pupil_max/(nshift_Pupil//2))*(np.arange(nshift_Pupil)-nshift_Pupil//2)
     shift_Pupil_x_t = shift_Pupil_xy_t*1 #int(0.005*nPup0)*(np.arange(nshift)-nshift//2)
@@ -101,15 +99,13 @@ if True:
     ishift_Pupil_all0 = nshift_Pupil*np.where(shift_Pupil_x_t == shift_Pupil_x0)[0][0] + np.where(shift_Pupil_x_t == shift_Pupil_y0)[0][0]
 
 
-
+    # Shift Lyot Stop
     test_shift_LyotStop = False
     shift_LyotStop_tot0 = 0.01*nPup0 #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.0 #int(0.005*nPup0) #np.sqrt(shift_x**2+shift_y**2)
     alpha0_LyotStop = 0 # np.pi/3 # np.arctan2(shift_x, shift_y)
     shift_LyotStop_y0 = shift_LyotStop_tot0*np.cos(alpha0_LyotStop)
     shift_LyotStop_x0 = shift_LyotStop_tot0*np.sin(alpha0_LyotStop)
 
-    # shift_x0 = 0
-    # shift_y0 = 1
     test_flip_LyotStop_x = False
     test_flip_LyotStop_y = False
     
@@ -122,9 +118,8 @@ if True:
     ishift_LyotStop_all0 = nshift_LyotStop*np.where(shift_LyotStop_x_t == shift_LyotStop_x0)[0][0] + np.where(shift_LyotStop_x_t == shift_LyotStop_y0)[0][0]
     
     
-    
-    
-    test_scale_Pupil = True
+    # Scale Pupil
+    test_scale_Pupil = False
     scale_Pupil_tot0 = 0.01*nPup0 #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.0 #int(0.005*nPup0) #np.sqrt(shift_x**2+shift_y**2)
     
     nscale_Pupil = 5
@@ -1725,7 +1720,7 @@ if test_scale_Pupil:
     
     scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     
-    fig = plt.figure(41, (30, 3.5))
+    fig = plt.figure(41, (30, 3.25))
     plt.clf()
     im = plt.imshow(np.log10(poly_corono_image1_scale_Pupil_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
     plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(scale_Pupil_t)), labels=scale_Pupil_t_str)
@@ -1741,7 +1736,7 @@ if test_scale_Pupil:
 
 #%%
 """
-### Display of the coronagraphic images for all the Pupil and LyotStop scale
+### Display of the differential pupil image for all the Pupil and LyotStop scale
 """
 if test_scale_Pupil:
     #poly_corono_image1_shift_all = poly_corono_image1_shift.reshape((nImg2dbis*nshift, nImg2dbis*nshift))
