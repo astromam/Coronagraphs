@@ -25,8 +25,8 @@ import pwd
 user = pwd.getpwuid(os.getuid())[0]
 syst = sys.platform
 
-from scipy.signal import resample
-from scipy.signal import czt
+from scipy.ndimage import rotate
+
 
 #%% parameters
 """
@@ -96,7 +96,7 @@ if True:
     shift_Pupil_x_t = shift_Pupil_xy_t*1 #int(0.005*nPup0)*(np.arange(nshift)-nshift//2)
     shift_Pupil_y_t = shift_Pupil_xy_t*1 #int(0.005*nPup0)*(np.arange(nshift)-nshift//2)
     
-    ishift_Pupil_all0 = nshift_Pupil*np.where(shift_Pupil_x_t == shift_Pupil_x0)[0][0] + np.where(shift_Pupil_x_t == shift_Pupil_y0)[0][0]
+    ishift_Pupil_all0 = nshift_Pupil*np.where(shift_Pupil_x_t == shift_Pupil_x0)[0][0] + np.where(shift_Pupil_y_t == shift_Pupil_y0)[0][0]
 
 
     # Shift Lyot Stop
@@ -126,6 +126,15 @@ if True:
     scale_Pupil_max = int(scale_Pupil_tot0) #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.
     scale_Pupil_t = (scale_Pupil_max/(nscale_Pupil//2))*(np.arange(nscale_Pupil)-nscale_Pupil//2)
 
+
+    # Rotate Pupil
+    test_rotate_Pupil = True
+    rotate_Pupil_tot0 = 1 #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.0 #int(0.005*nPup0) #np.sqrt(shift_x**2+shift_y**2)
+    
+    nrotate_Pupil = 5
+    rotate_Pupil_max = int(rotate_Pupil_tot0) #(np.sqrt(2.)/0.5)*int(0.005*nPup0) #1.
+    rotate_Pupil_t = (rotate_Pupil_max/(nrotate_Pupil//2))*(np.arange(nrotate_Pupil)-nrotate_Pupil//2)
+    
     #nlam
     bw   = 0.2
     nlam = 3
@@ -537,6 +546,23 @@ plt.savefig(str(fpath))
 
 # stop
 
+#%%
+"""
+### rotated pupil tests
+"""
+# Pupil2d_rotate = rotate(Pupil2d, 10)
+
+# for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+    
+#         Pupil2d_rotate_ana = rotate(Pupil2d, rotate_Pupil, reshape=False)
+#         LyotStop2d_rotate_ana = rotate(LyotStop2d, rotate_Pupil, reshape=False)
+        
+        
+#         plt.figure(3+irotate_Pupil)
+#         plt.clf()
+#         plt.imshow(LyotStop2d_rotate_ana-LyotStop2d)
+
+#stop
 
 #%% Signal in intensity
 """
@@ -816,9 +842,11 @@ if test_scale_Pupil:
             poly_direct_image1_scale_Pupil[iscale_Pupil] /= poly_direct_image1_scale_Pupil_peak
             poly_corono_image1_scale_Pupil[iscale_Pupil] /= poly_direct_image1_scale_Pupil_peak
 
+
+
 #%%
 """ 
-### Computation of the contrast in coronagraphic images with shifted Pupil
+### Computation of the contrast in coronagraphic images with scaled Pupil
 """
 if test_scale_Pupil:
     val = 0
@@ -851,6 +879,84 @@ if test_scale_Pupil:
 
         poly_corono_image1_scale_Pupil_std_resbis_t.append(np.std(poly_corono_image1_scale_Pupil[iscale_Pupil, resbis != 0])/poly_direct_image1_scale_Pupil[(nscale_Pupil-1)//2].max())
         poly_corono_image1_scale_Pupil_std_rester_t.append(np.std(poly_corono_image1_scale_Pupil[iscale_Pupil, rester != 0])/poly_direct_image1_scale_Pupil[(nscale_Pupil-1)//2].max())
+
+#%%
+"""
+### Computation of the direct and coronagraphic images with rotated Pupil
+"""
+if test_rotate_Pupil:
+    
+    poly_direct_image1_rotate_Pupil = np.zeros((nrotate_Pupil, nImg2dbis, nImg2dbis))
+    poly_corono_image1_rotate_Pupil = np.zeros((nrotate_Pupil, nImg2dbis, nImg2dbis))
+    
+    xidr = np.zeros((2*nPup,2*nPup), dtype='float64')
+    xyp = (nPup/(2*nPup))*(np.arange(2*nPup)-2*nPup//2+1/2)
+    xxp, yyp  = np.meshgrid(xyp, xyp)
+    
+    Pupil2d_rotate_t = np.zeros((nrotate_Pupil, nPup, nPup))
+    LyotStop2d_rotate_t = np.zeros((nrotate_Pupil, nPup, nPup))
+    
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+            
+            Pupil2d_rotate_ana = rotate(Pupil2d, rotate_Pupil, reshape=False)
+            LyotStop2d_rotate_ana = rotate(LyotStop2d, rotate_Pupil, reshape=False)
+            
+
+            Pupil2d_rotate_t[irotate_Pupil] = Pupil2d_rotate_ana
+            LyotStop2d_rotate_t[irotate_Pupil] = LyotStop2d_rotate_ana
+            
+            params_rotate_Pupil    = coro.update_params(params, rMask = rMask*(nPup/nPup0), nlam=nlambis, Fmax2d = Fmax2dbis*(nPup/nPupLS), nImg2d = nImg2dbis, 
+                                                       Pupil2d = Pupil2d_rotate_ana, LyotStop2d = LyotStop2d_rotate_ana)
+            if corono_name == 'SP':
+                corono0_rotate_Pupil = coro.design.SP2d(**params_rotate_Pupil)
+            elif corono_name == 'APLC':
+                corono0_rotate_Pupil = coro.design.APLC2d(**params_rotate_Pupil)
+            else:
+                raise NameError('{0}: Not an existing coronagraph!'.format(corono_name))
+        
+            if corono_name == 'APLC':
+                poly_direct_image1_rotate_Pupil[irotate_Pupil] = corono0_rotate_Pupil.compute_direct_intensity_2d(Apod2d)
+            else:
+                poly_direct_image1_rotate_Pupil[irotate_Pupil] = corono0_rotate_Pupil.compute_direct_intensity_2d(corono0.Pupil2d)
+            poly_corono_image1_rotate_Pupil[irotate_Pupil] = corono0_rotate_Pupil.compute_corono_intensity_2d(Apod2d)
+           
+            poly_direct_image1_rotate_Pupil_peak = np.max(poly_direct_image1_rotate_Pupil[irotate_Pupil])
+        
+            poly_direct_image1_rotate_Pupil[irotate_Pupil] /= poly_direct_image1_rotate_Pupil_peak
+            poly_corono_image1_rotate_Pupil[irotate_Pupil] /= poly_direct_image1_rotate_Pupil_peak
+
+#%%
+""" 
+### Computation of the contrast in coronagraphic images with rotated Pupil
+"""
+if test_rotate_Pupil:
+    val = 0
+    if nImg2dbis%2 == 0:
+        val = 1/2
+    
+    sepbis=0.0
+    septer=5.0
+    
+    # array of angular distances in the final image plane
+    xx,yy  = np.meshgrid(np.arange(nImg2dbis)-nImg2dbis//2+val, np.arange(nImg2dbis)-nImg2dbis//2+val)
+    mydist = (Fmax2dbis/nImg2dbis)*np.hypot(yy,xx)        
+    resbis = (mydist <= sepbis +0.5)*(mydist >= sepbis -0.5)
+    rester = (mydist <= septer +0.5)*(mydist >= septer -0.5)
+    
+    
+
+    poly_corono_image1_rotate_Pupil_avg_resbis_t = []
+    poly_corono_image1_rotate_Pupil_avg_rester_t = []
+    poly_corono_image1_rotate_Pupil_std_resbis_t = []
+    poly_corono_image1_rotate_Pupil_std_rester_t = []
+    
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+        
+        poly_corono_image1_rotate_Pupil_avg_resbis_t.append(np.mean(poly_corono_image1_rotate_Pupil[irotate_Pupil, resbis != 0])/poly_direct_image1_rotate_Pupil[(nrotate_Pupil-1)//2].max())
+        poly_corono_image1_rotate_Pupil_avg_rester_t.append(np.mean(poly_corono_image1_rotate_Pupil[irotate_Pupil, rester != 0])/poly_direct_image1_rotate_Pupil[(nrotate_Pupil-1)//2].max())
+
+        poly_corono_image1_rotate_Pupil_std_resbis_t.append(np.std(poly_corono_image1_rotate_Pupil[irotate_Pupil, resbis != 0])/poly_direct_image1_rotate_Pupil[(nrotate_Pupil-1)//2].max())
+        poly_corono_image1_rotate_Pupil_std_rester_t.append(np.std(poly_corono_image1_rotate_Pupil[irotate_Pupil, rester != 0])/poly_direct_image1_rotate_Pupil[(nrotate_Pupil-1)//2].max())
 
 
 
@@ -921,6 +1027,7 @@ f_poly_cor_std = lambda r : poly_corono_image1[(R >= r -.5) & (R < r +.5)].std()
 poly_corono_prf_avg = np.vectorize(f_poly_cor_avg)(r)
 poly_corono_prf_std = np.vectorize(f_poly_cor_std)(r)
 
+#%%
 if test_shift_Pupil:
         
     # definition of the array profiles for the direct image
@@ -950,7 +1057,7 @@ if test_shift_Pupil:
             poly_corono_shift_Pupil_prf_std[ishift_Pupil_all] = np.vectorize(f_poly_cor_shift_Pupil_std)(r)
 
 
-
+#%%
 if test_shift_LyotStop:
         
     # definition of the array profiles for the direct image
@@ -979,7 +1086,7 @@ if test_shift_LyotStop:
             poly_corono_shift_LyotStop_prf_avg[ishift_LyotStop_all] = np.vectorize(f_poly_cor_shift_LyotStop_avg)(r)
             poly_corono_shift_LyotStop_prf_std[ishift_LyotStop_all] = np.vectorize(f_poly_cor_shift_LyotStop_std)(r)
             
-
+#%%
 if test_scale_Pupil:
         
     # definition of the array profiles for the direct image
@@ -1006,6 +1113,32 @@ if test_scale_Pupil:
             f_poly_cor_scale_Pupil_std = lambda r : poly_corono_image1_scale_Pupil[iscale_Pupil, (R >= r -.5) & (R < r +.5)].std()
             poly_corono_scale_Pupil_prf_avg[iscale_Pupil] = np.vectorize(f_poly_cor_scale_Pupil_avg)(r)
             poly_corono_scale_Pupil_prf_std[iscale_Pupil] = np.vectorize(f_poly_cor_scale_Pupil_std)(r)
+
+#%%
+if test_rotate_Pupil:
+        
+    # definition of the array profiles for the direct image
+    poly_direct_rotate_Pupil_prf_avg = np.zeros((nrotate_Pupil, nImg2dbis//2))
+    poly_direct_rotate_Pupil_prf_std = np.zeros((nrotate_Pupil, nImg2dbis//2))
+
+    # definition of the array profiles for the coronagraphic image
+    poly_corono_rotate_Pupil_prf_avg = np.zeros((nrotate_Pupil, nImg2dbis//2))
+    poly_corono_rotate_Pupil_prf_std = np.zeros((nrotate_Pupil, nImg2dbis//2))
+
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+        
+            # computation of the average and standard deviation intensity profiles for direct image 
+            f_poly_dir_rotate_Pupil_avg = lambda r : poly_direct_image1_rotate_Pupil[irotate_Pupil, (R >= r -.5) & (R < r +.5)].mean()
+            f_poly_dir_rotate_Pupil_std = lambda r : poly_direct_image1_rotate_Pupil[irotate_Pupil, (R >= r -.5) & (R < r +.5)].std()
+            poly_direct_rotate_Pupil_prf_avg[irotate_Pupil] = np.vectorize(f_poly_dir_rotate_Pupil_avg)(r)
+            poly_direct_rotate_Pupil_prf_std[irotate_Pupil] = np.vectorize(f_poly_dir_rotate_Pupil_std)(r)
+        
+            # computation of the average and standard deviation intensity profiles for coronagraphic image 
+            f_poly_cor_rotate_Pupil_avg = lambda r : poly_corono_image1_rotate_Pupil[irotate_Pupil, (R >= r -.5) & (R < r +.5)].mean()
+            f_poly_cor_rotate_Pupil_std = lambda r : poly_corono_image1_rotate_Pupil[irotate_Pupil, (R >= r -.5) & (R < r +.5)].std()
+            poly_corono_rotate_Pupil_prf_avg[irotate_Pupil] = np.vectorize(f_poly_cor_rotate_Pupil_avg)(r)
+            poly_corono_rotate_Pupil_prf_std[irotate_Pupil] = np.vectorize(f_poly_cor_rotate_Pupil_std)(r)
+
 
 #%%
 """
@@ -1225,6 +1358,45 @@ plt.legend()
 plt.tight_layout()
 plt.savefig(str(fpath))
 
+#%% Intensity profiles of the direct and coronagraphic images
+"""
+### Display of the intensity profiles of the coronagraphic images in broadband light (rotated Pupil)
+"""
+xi2d = corono0.xi2d
+if nImg2dbis%2 == 0:
+    xi2d = corono0.xi2d_ctr
+
+nImg2d = corono0.params['nImg2d']
+fname = fname_gen + '_intensity_profiles_broadband_rotate_Pupil.pdf'
+fpath = fdir_pdf / fname
+
+plt.figure(22)
+plt.clf()
+plt.title('Radial intensity profiles of the images')
+
+if corono_name == 'SP':
+    plt.semilogy(xi2d,poly_corono_image1[nImg2dbis//2,nImg2dbis//2:]/poly_corono_image1.max(),label=solver)
+else:
+    plt.semilogy(xi2d,poly_corono_image1[nImg2dbis//2,nImg2dbis//2:]/poly_direct_image1.max(),label=solver) 
+    
+if test_rotate_Pupil:
+    irotate_Pupil_all0 = nrotate_Pupil-1
+    if corono_name == 'SP':
+        plt.semilogy(xi2d,poly_corono_image1_rotate_Pupil[irotate_Pupil_all0, nImg2dbis//2,nImg2dbis//2:]/poly_corono_image1.max(),label=solver+ ' scale', ls=':')
+    else:
+        plt.semilogy(xi2d,poly_corono_image1_rotate_Pupil[irotate_Pupil_all0, nImg2dbis//2,nImg2dbis//2:]/poly_direct_image1.max(),label=solver +' scale', ls=':') 
+    
+plt.axvline(x=corono0.rMask, ymin=-12, ymax =2, linewidth=1, color='r', linestyle='--')
+plt.axvline(x=corono0.rho0, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+plt.axvline(x=corono0.rho1, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+plt.axhline(10**(-cDarkHole), xmin=corono0.xi.min(), xmax=corono0.xi.max(), linewidth=1, color='k', linestyle='--')
+plt.xlabel(r'Angular separation in $\lambda_0$/D')
+plt.ylabel('Normalized intensity in log scale')
+plt.ylim(1e-13, 2e0)
+plt.legend()
+plt.tight_layout()
+plt.savefig(str(fpath))
+
 #%%
 """
 ### Display of the intensity profiles of the coronagraphic images in monochromatic light
@@ -1232,7 +1404,7 @@ plt.savefig(str(fpath))
 values = range(nlambis)
 colors = plt.cm.rainbow(np.linspace(0,1,nlambis))
 
-plt.figure(22)
+plt.figure(23)
 plt.clf()
 plt.title('Radial intensity profiles of the images')
 
@@ -1424,7 +1596,7 @@ if test_scale_Pupil:
                      color=colors_scale_Pupil[iscale_Pupil])
         
 else:
-    plt.semilogy(r_lamD,poly_corono_prf_avg,label=f'no shift', color='k')
+    plt.semilogy(r_lamD,poly_corono_prf_avg,label=f'no scaling', color='k')
     
 plt.axvline(x=corono0.rMask, ymin=-12, ymax =2, linewidth=1, linestyle='--', color=colortest)
 plt.axvline(x=corono0.rho0, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
@@ -1434,6 +1606,62 @@ plt.xlabel(r'Angular separation in $\lambda_0$/D')
 plt.ylabel('Normalized intensity in log scale')
 plt.ylim(ylim_min0, ylim_max0)
 plt.legend(title="Pupil diameter scaling factor", loc=1)
+plt.tight_layout()
+plt.savefig(str(fpath))
+plt.savefig(str(fpath_png), transparent=True)
+
+#%%
+"""
+### Display of the averaged intensity profiles of the coronagraphic images in broadband light (rotated Pupil)
+"""
+xi2d = corono0.xi2d
+if nImg2dbis%2 == 0:
+    xi2d = corono0.xi2d_ctr
+
+nImg2d = corono0.params['nImg2d']
+fname = fname_gen + '_intensity_profiles_broadband_avg_rotate_Pupil.pdf'
+fpath = fdir_pdf / fname
+fname_png = fname_gen + '_intensity_profiles_broadband_avg_rotate_Pupil.png'
+fpath_png = fdir_pdf / fname_png
+
+plt.figure(32)
+plt.clf()
+plt.title('Averaged intensity profiles of the images')
+
+colortest = 'C1'
+if np.abs(rMask-rMask0) > 0.001:
+    colortest = 'C2'
+
+values_rotate_Pupil = range(nrotate_Pupil)
+colors_rotate_Pupil = plt.cm.rainbow_r(np.linspace(0,1,nrotate_Pupil))
+rotate_Pupil_t_str = [f'{i:.1f}' for i in rotate_Pupil_t]
+
+# plt.semilogy(r_lamD,poly_corono_prf_avg,label=f'rMask={rMask:.3f}$\lambda_0$/D', color=colortest)
+
+# if test_shift_Pupil:
+#     plt.semilogy(r_lamD,poly_corono_shift_Pupil_prf_avg[ishift_Pupil_all0],label=solver + ' shift', ls=':')
+
+
+
+if test_rotate_Pupil:
+
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+            
+        rotate_Pupil_all = 1. + rotate_Pupil/nPup0
+        plt.semilogy(r_lamD,poly_corono_rotate_Pupil_prf_avg[irotate_Pupil],label=rotate_Pupil_t_str[irotate_Pupil], 
+                     color=colors_rotate_Pupil[irotate_Pupil])
+        
+else:
+    plt.semilogy(r_lamD,poly_corono_prf_avg,label=f'no rotation', color='k')
+    
+plt.axvline(x=corono0.rMask, ymin=-12, ymax =2, linewidth=1, linestyle='--', color=colortest)
+plt.axvline(x=corono0.rho0, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+plt.axvline(x=corono0.rho1, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+plt.axhline(10**(-cDarkHole), xmin=corono0.xi.min(), xmax=corono0.xi.max(), linewidth=1, color='k', linestyle='--')
+plt.xlabel(r'Angular separation in $\lambda_0$/D')
+plt.ylabel('Normalized intensity in log scale')
+plt.ylim(ylim_min0, ylim_max0)
+plt.legend(title=r"Pupil rotating angle ($^\circ$)", loc=1)
 plt.tight_layout()
 plt.savefig(str(fpath))
 plt.savefig(str(fpath_png), transparent=True)
@@ -1453,7 +1681,7 @@ nImg2d = corono0.params['nImg2d']
 fname = fname_gen + '_intensity_profiles_monochromatic_avg.pdf'
 fpath = fdir_pdf / fname
 
-plt.figure(32)
+plt.figure(33)
 plt.clf()
 plt.title('Averaged intensity profiles of the images')
 
@@ -1491,7 +1719,7 @@ if test_shift_Pupil:
     
     plot_lines = []
     
-    plt.figure(33, (8, 4.5))
+    plt.figure(34, (8, 4.5))
     plt.clf()    
     
     
@@ -1534,7 +1762,7 @@ if test_shift_LyotStop:
     
     plot_lines = []
     
-    plt.figure(34, (8, 4.5))
+    plt.figure(35, (8, 4.5))
     plt.clf()    
     
     
@@ -1577,7 +1805,7 @@ if test_scale_Pupil:
     
     plot_lines = []
     
-    plt.figure(35, (8, 4.5))
+    plt.figure(36, (8, 4.5))
     plt.clf()    
     
     
@@ -1599,6 +1827,54 @@ if test_scale_Pupil:
     
     scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     plt.xticks(1+np.asarray(scale_Pupil_t)/nPup0, labels=scale_Pupil_t_str)
+    
+    plt.ylim(3e-8, 3e-3)  
+    #plt.title(r'Mean intensity in broadband light', fontsize=14)
+    plt.grid(True,which="both",ls="--")
+    
+
+    plt.legend([l1,l2], [r'{0:.1f} $\lambda_0/D$'.format(sepbis), r'{0:.1f} $\lambda_0/D$'.format(septer)], loc=4, title='')
+    
+    plt.tight_layout()
+    plt.savefig(str(fpath), transparent=True)
+
+
+#%%
+"""
+### contrast estimation for Pupil rotation
+"""
+if test_rotate_Pupil:
+    colors_rotates = plt.cm.rainbow(np.linspace(0,1,2))
+    ls_rotates = ["-", "--"]
+    
+    
+    fname = fname_gen + '_rotate_Pupil_contrast.pdf'
+    fpath = fdir_pdf / fname
+    
+    plot_lines = []
+    
+    plt.figure(37, (8, 4.5))
+    plt.clf()    
+    
+    
+    l1, = plt.semilogy((1+np.asarray(rotate_Pupil_t)/nPup0), poly_corono_image1_rotate_Pupil_avg_resbis_t,
+                color = colortest, ls ='--', marker ='x')
+    l2, = plt.semilogy((1+np.asarray(rotate_Pupil_t)/nPup0), poly_corono_image1_rotate_Pupil_avg_rester_t,
+                color = colortest, ls ='-', marker ='x')
+    
+    
+    plt.xlabel(r'Pupil rotating angle ($^\circ$)')
+    plt.ylabel(r'Averaged intensity in log scale')
+    #plt.axvline(x=(corono3.lam0-bw/2)*wv*1e6, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+    #plt.axvline(x=(corono3.lam0+bw/2)*wv*1e6, ymin=-12, ymax =2, linewidth=1, color='b', linestyle='--')
+    plt.axhline(10**(-cDarkHole+2), xmin=0, xmax=1,
+               linewidth=1, color='k', linestyle='--')    
+    plt.axhline(10**(-cDarkHole), xmin=0, xmax=1, 
+               linewidth=1, color='k', linestyle='--')    
+    #plt.xlim((corono3.lam0-corono3.bw/2)*wv*1e6, (corono3.lam0+corono3.bw/2)*wv*1e6)
+    
+    rotate_Pupil_t_str = [f'{i:.1f}' for i in rotate_Pupil_t]
+    plt.xticks(1+np.asarray(rotate_Pupil_t)/nPup0, labels=rotate_Pupil_t_str)
     
     plt.ylim(3e-8, 3e-3)  
     #plt.title(r'Mean intensity in broadband light', fontsize=14)
@@ -1638,7 +1914,7 @@ if test_shift_Pupil:
     shift_Pupil_x_t_str = [f'{100*i/nPup0:.2f}' for i in shift_Pupil_x_t]
     shift_Pupil_y_t_str = [f'{100*i/nPup0:.2f}' for i in shift_Pupil_y_t]
     
-    fig = plt.figure(39, (14, 9))
+    fig = plt.figure(40, (14, 9))
     plt.clf()
     im = plt.imshow(np.log10(poly_corono_image1_shift_Pupil_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
     plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(shift_Pupil_x_t)), labels=shift_Pupil_x_t_str)
@@ -1681,7 +1957,7 @@ if test_shift_LyotStop:
     shift_LyotStop_x_t_str = [f'{100*i/nPup0:.2f}' for i in shift_LyotStop_x_t]
     shift_LyotStop_y_t_str = [f'{100*i/nPup0:.2f}' for i in shift_LyotStop_y_t]
     
-    fig = plt.figure(40, (14, 9))
+    fig = plt.figure(41, (14, 9))
     plt.clf()
     im = plt.imshow(np.log10(poly_corono_image1_shift_LyotStop_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
     plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(shift_LyotStop_x_t)), labels=shift_LyotStop_x_t_str)
@@ -1720,7 +1996,7 @@ if test_scale_Pupil:
     
     scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     
-    fig = plt.figure(41, (30, 3.25))
+    fig = plt.figure(42, (30, 3.25))
     plt.clf()
     im = plt.imshow(np.log10(poly_corono_image1_scale_Pupil_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
     plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(scale_Pupil_t)), labels=scale_Pupil_t_str)
@@ -1729,6 +2005,42 @@ if test_scale_Pupil:
     #plt.ylabel('Lyot stop scale in % of pupil diameter along y-axis')
     plt.vlines(x=nImg2dbis*np.arange(len(scale_Pupil_t)), ymin=0, ymax=poly_corono_image1_scale_Pupil_all.shape[0]-1, colors='w') 
     plt.hlines(y=nImg2dbis*np.arange(len([1])), xmin=0, xmax=poly_corono_image1_scale_Pupil_all.shape[0]-1, colors='w') 
+    cbar_ax = fig.add_axes([0.925, 0.175, 0.03, 0.775])
+    fig.colorbar(im, cax=cbar_ax, label='Normalized intensity in log scale')
+    plt.tight_layout()
+    plt.savefig(str(fpath), bbox_inches='tight')
+    
+#%%
+"""
+### Display of the coronagraphic images for all the Pupil and LyotStop rotation
+"""
+if test_rotate_Pupil:
+    #poly_corono_image1_shift_all = poly_corono_image1_shift.reshape((nImg2dbis*nshift, nImg2dbis*nshift))
+    poly_corono_image1_rotate_Pupil_all = np.zeros((nImg2dbis, nImg2dbis*nrotate_Pupil))
+    
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+            
+        beg_x = irotate_Pupil*nImg2dbis
+        end_x = (irotate_Pupil+1)*nImg2dbis
+
+        poly_corono_image1_rotate_Pupil_all[:, beg_x:end_x]= poly_corono_image1_rotate_Pupil[irotate_Pupil]
+    
+    
+    fname = fname_gen + '_apodized_image_rotate_Pupil_all.pdf'
+    fpath = fdir_pdf / fname
+    
+    
+    rotate_Pupil_t_str = [f'{i:.1f}' for i in rotate_Pupil_t]
+    
+    fig = plt.figure(43, (30, 3.25))
+    plt.clf()
+    im = plt.imshow(np.log10(poly_corono_image1_rotate_Pupil_all), vmin = -8, vmax = -3, cmap = cm.inferno, origin='lower')
+    plt.xticks(nImg2dbis//2+nImg2dbis*np.arange(len(rotate_Pupil_t)), labels=rotate_Pupil_t_str)
+    plt.yticks(nImg2dbis//2+nImg2dbis*np.arange(len([1])), labels=[""])
+    plt.xlabel(r'Pupil rotating angle ($^\circ$)')
+    #plt.ylabel('Lyot stop scale in % of pupil diameter along y-axis')
+    plt.vlines(x=nImg2dbis*np.arange(len(rotate_Pupil_t)), ymin=0, ymax=poly_corono_image1_rotate_Pupil_all.shape[0]-1, colors='w') 
+    plt.hlines(y=nImg2dbis*np.arange(len([1])), xmin=0, xmax=poly_corono_image1_rotate_Pupil_all.shape[0]-1, colors='w') 
     cbar_ax = fig.add_axes([0.925, 0.175, 0.03, 0.775])
     fig.colorbar(im, cax=cbar_ax, label='Normalized intensity in log scale')
     plt.tight_layout()
@@ -1759,7 +2071,7 @@ if test_scale_Pupil:
     
     scale_Pupil_t_str = [f'{(1+i/nPup0):.3f}' for i in scale_Pupil_t]
     
-    fig = plt.figure(42, (20, 5))
+    fig = plt.figure(50, (20, 5))
     plt.clf()
     im = plt.imshow(Pupil_scale_all, vmin = -1, vmax = 1, cmap = cm.inferno, origin='lower')
     plt.xticks(nPup//2+nPup*np.arange(len(scale_Pupil_t)), labels=scale_Pupil_t_str)
@@ -1768,6 +2080,43 @@ if test_scale_Pupil:
     #plt.ylabel('Lyot stop scale in % of pupil diameter along y-axis')
     plt.vlines(x=nPup*np.arange(len(scale_Pupil_t)), ymin=0, ymax=Pupil_scale_all.shape[0]-1, colors='w') 
     plt.hlines(y=nPup*np.arange(len([1])), xmin=0, xmax=Pupil_scale_all.shape[0]-1, colors='w') 
+    cbar_ax = fig.add_axes([0.925, 0.175, 0.03, 0.775])
+    fig.colorbar(im, cax=cbar_ax, label='Normalized intensity in log scale')
+    plt.tight_layout()
+    plt.savefig(str(fpath), bbox_inches='tight')
+
+#%%
+"""
+### Display of the differential pupil image for all the Pupil and LyotStop rotation
+"""
+if test_rotate_Pupil:
+    #poly_corono_image1_shift_all = poly_corono_image1_shift.reshape((nImg2dbis*nshift, nImg2dbis*nshift))
+    Pupil_rotate_all = np.zeros((2*nPup, nrotate_Pupil*nPup))
+    
+    for irotate_Pupil, rotate_Pupil in enumerate(rotate_Pupil_t):
+            
+        beg_x = irotate_Pupil*nPup
+        end_x = (irotate_Pupil+1)*nPup
+
+        Pupil_rotate_all[0:nPup, beg_x:end_x]= Pupil2d_rotate_t[irotate_Pupil]-Pupil2d
+        Pupil_rotate_all[nPup:, beg_x:end_x]= LyotStop2d_rotate_t[irotate_Pupil]-LyotStop2d
+    
+    
+    fname = fname_gen + '_pupil_rotate_Pupil_all.pdf'
+    fpath = fdir_pdf / fname
+    
+    
+    rotate_Pupil_t_str = [f'{+i:.1f}' for i in rotate_Pupil_t]
+    
+    fig = plt.figure(50, (20, 5))
+    plt.clf()
+    im = plt.imshow(Pupil_rotate_all, vmin = -1, vmax = 1, cmap = cm.inferno, origin='lower')
+    plt.xticks(nPup//2+nPup*np.arange(len(scale_Pupil_t)), labels=rotate_Pupil_t_str)
+    plt.yticks(nPup//2+nPup*np.arange(len([1])), labels=[""])
+    plt.xlabel(r'Pupil rotating angle ($^\circ$)')
+    #plt.ylabel('Lyot stop scale in % of pupil diameter along y-axis')
+    plt.vlines(x=nPup*np.arange(len(rotate_Pupil_t)), ymin=0, ymax=Pupil_rotate_all.shape[0]-1, colors='w') 
+    plt.hlines(y=nPup*np.arange(len([1])), xmin=0, xmax=Pupil_rotate_all.shape[0]-1, colors='w') 
     cbar_ax = fig.add_axes([0.925, 0.175, 0.03, 0.775])
     fig.colorbar(im, cax=cbar_ax, label='Normalized intensity in log scale')
     plt.tight_layout()
