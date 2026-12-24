@@ -21,6 +21,7 @@ from astropy.io import fits
 """
 ### Parameters
 """
+nPup = 400
 nPupBis = 1126 #1030 (select an even number)
 kPad = 4
 nPadBis = kPad*nPupBis
@@ -93,6 +94,7 @@ if newapod_nb == 1:
     
 fpath_newapod = fdir_newapod / fname_newapod
 
+fpath_newapod_newsize = Path(str(fpath_newapod).replace(f"N={nPup:04d}", f"N={nPupBis:04d}"))
 
 
 #%%
@@ -175,6 +177,9 @@ apod2d_ini = np.pad(normscaledapod, (dSub_nPts-nPupBis)//2)
 ### Floyd Steinberg algorithm  
 """
 apod2d_bin_tmp = floyd_steinberg(normscaledapod)
+
+if do_fits:
+    fits.writeto(fpath_newapod_newsize, apod2d_bin_tmp, overwrite=True)
 
 #%%
 """
