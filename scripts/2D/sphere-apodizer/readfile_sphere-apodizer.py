@@ -42,12 +42,13 @@ do_png = 0
 val = 1/2
 
 # scaling factor for tests on pupil misalignments, set to 1 for manufacturing
-kfactor = 500/1030
+kfactor = 1 #500/1030
 # scaling factor to crop the apodizer to the desired size, set to 1 for manufacturing
-kcrop = 520/728
+kcrop = 1 #520/728
 
 # dimensions of the pupil in mm 
-rPup_mm = 5.15*kfactor
+# rPup_mm = 5.15*kfactor
+rPup_mm = (11.26/2.)*kfactor
 dPup_mm = 2*rPup_mm
 
 # size of the dot in mm
@@ -75,7 +76,7 @@ nPol = 16
 """
 # directory of the file provided by Lyu for original apodization
 # fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/2009_apodizers').resolve()
-fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.0/').resolve()
+fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.1/').resolve()
 
 # filename of the xls file for the original apodization
 fname_apod1d_xls = '2023-08-03_IR_Apodizer_DesignA_profile_v1.3.0_python.xls'
@@ -148,8 +149,8 @@ nDim = 2*len(dist1d_r)
 ### Filenames and paths to save files
 """
 # filename of the 2D apodizations (initial and binary) 
-fname_apod2d_ini = 'apod_initial'
-fname_apod2d_bin = 'apod_binary'
+fname_apod2d_ini = 'xpapo1_initial'
+fname_apod2d_bin = 'xpapo1_binary'
 
 # filename in fits format
 fname_apod2d_ini_fits = fname_apod2d_ini + f'_{dSub_nPts:04d}' + '.fits'
@@ -308,7 +309,7 @@ plt.imshow(apod2d_ini, vmin=0, vmax=1, cmap='inferno')
 plt.title('apodizer from profile')
 plt.subplot(122)
 plt.imshow(apod2d_bin, vmin=0, vmax=1, cmap='inferno')
-plt.title('apodizer from profile')
+plt.title('binarized apodizer')
 
 #%%
 """
