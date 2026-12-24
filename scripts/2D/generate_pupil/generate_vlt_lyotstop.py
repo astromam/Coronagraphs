@@ -37,7 +37,7 @@ syst = sys.platform
 ### Parameters
 """
 # spatial sampling
-nPup   = 1012   # pupil
+nPup   = 1126 # 1012   # pupil
 
 # save file
 do_sav = False
@@ -47,7 +47,7 @@ do_disp = True
 
 do_zeropad = False
 do_fits_zeropad = False
-nArr = 520
+nArr = 1126 #520
 
 #%%
 """
