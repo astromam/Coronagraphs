@@ -21,7 +21,7 @@ from astropy.io import fits
 """
 ### Parameters
 """
-nPupBis = 1030
+nPupBis = 1126 #1030 (select an even number)
 kPad = 4
 nPadBis = kPad*nPupBis
 
@@ -32,6 +32,13 @@ do_fits = 0
 
 # save file in png file
 do_png = 0
+
+newapod_nb = 1
+
+str_newpod = 'xpapo3'
+if newapod_nb == 1:
+    str_newpod = 'xpapo2'
+
 
 #%%
 """
@@ -73,13 +80,17 @@ def floyd_steinberg(array):
 fdir_pupils = Path('/Users/mndiaye/Library/CloudStorage/OneDrive-UniversitéNiceSophiaAntipolis/data/Coronagraphs/data/2D/pupils/').resolve()
 
 fdir_sphere = fdir_pupils / 'SPHERE'
-fdir_newapod = Path('/Users/mndiaye/Library/CloudStorage/OneDrive-UniversitéNiceSophiaAntipolis/data/Coronagraphs/results/2D/dat_pyth/vlt_btw').resolve()
+# fdir_newapod = Path('/Users/mndiaye/Library/CloudStorage/OneDrive-UniversitéNiceSophiaAntipolis/data/Coronagraphs/results/2D/dat_pyth/vlt_btw').resolve()
+fdir_newapod = Path('/Users/mndiaye/scratch/data/Coronagraphs/results/2D/dat_pyth/vlt_btw_compass')
 
 #%%
 """
 ### Apodizer file
 """
-fname_newapod = 'vlt_btw_APLC_obs=0.14_lsid=0.28_lsod=1.00_IWA=0.0_OWA=20.0_BW=0.20_nlam=03_1D_N=0512_nFPM=50.000000_rMask=2.252MaxContrastL1_tau=0.756_gurobipy_deadact.fits'
+fname_newapod = 'vlt_btw_compass_APLC_obs=0.14_lsid=0.28_lsod=1.00_IWA=0.0_OWA=30.0_BW=0.20_nlam=03_1D_N=0400_nFPM=50.000000_rMask=2.252MaxContrastL1_tau=0.500_LSRobustness=1_gurobipy_deadactLSRcoeff_v9=05657.fits'
+if newapod_nb == 1:
+    fname_newapod = 'vlt_btw_compass_APLC_obs=0.14_lsid=0.28_lsod=1.00_IWA=0.0_OWA=30.0_BW=0.20_nlam=03_1D_N=0400_nFPM=50.000000_rMask=2.252MaxContrastL1_tau=0.756_LSRobustness=1_gurobipy_deadactLSRcoeff_v9=05657.fits'
+    
 fpath_newapod = fdir_newapod / fname_newapod
 
 
@@ -88,10 +99,10 @@ fpath_newapod = fdir_newapod / fname_newapod
 """
 ### filepaths to save results
 """
-fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.0/').resolve()
+fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.1/').resolve()
 # filename of the 2D apodizations (initial and binary) 
-fname_apod2d_ini = 'newapod_initial'
-fname_apod2d_bin = 'newapod_binary'
+fname_apod2d_ini = str_newpod + '_initial'
+fname_apod2d_bin = str_newpod + '_binary'
 
 # filename in fits format
 fname_apod2d_ini_fits = fname_apod2d_ini + f'_{dSub_nPts:04d}' + '.fits'
@@ -157,6 +168,7 @@ normscaledapod = scaledapod* (nPupBis/nPup)
 normscaledapod[normscaledapod < 0 ] = 0
 
 apod2d_ini = np.pad(normscaledapod, (dSub_nPts-nPupBis)//2)
+
 
 #%%
 """
