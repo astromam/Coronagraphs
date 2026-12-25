@@ -39,6 +39,8 @@ newapod_nb = 1
 str_newpod = 'xpapo3'
 if newapod_nb == 1:
     str_newpod = 'xpapo2'
+    
+random_floyd_steinberg = True    
 
 
 #%%
@@ -73,6 +75,67 @@ def floyd_steinberg(array):
     
     return new_array
 
+def randomize_weights(w, a):
+    """
+    Apply randomization to the Floyd-Steinberg weights.
+
+    From Hu, 2016; doi:    10.1117/1.JEI.25.4.043029
+    """
+    # Random numbers between -1 and 1 for ÎŸ1 and ÎŸ2
+    xi1, xi2 = np.random.uniform(-1, 1), np.random.uniform(-1, 1)
+
+    ## Modulate weights
+    alpha_10 = w[1, 0] * (1 + a * xi1)
+    alpha_01 = w[0, 1] * (1 - a * xi1)
+    alpha_n11 = w[-1, 1] * (1 + a * xi2)
+    alpha_11 = w[1, 1] * (1 - a * xi2)
+
+    # Normalize the weights
+    total_alpha = alpha_10 + alpha_01 + alpha_n11 + alpha_11
+    w_prime = {
+        (1, 0): alpha_10 / total_alpha,
+        (0, 1): alpha_01 / total_alpha,
+        (-1, 1): alpha_n11 / total_alpha,
+        (1, 1): alpha_11 / total_alpha
+    }
+
+    return w_prime
+
+def randomized_floyd_steinberg_dithering(arr, a):
+    """
+    Apply the dithering algorithm with randomization.
+
+    Parameters:
+    arr: 2D numpy array representing the grayscale image.
+    a: amount of randomization
+
+    Returns:
+    Dithered binary image.
+    """
+    img = arr.copy()
+    rows, cols = img.shape
+
+    # Original Floyd-Steinberg weights
+    weights = {(1, 0): 7/16, (0, 1): 5/16, (-1, 1): 3/16, (1, 1): 1/16}
+
+    for y in range(rows):
+        for x in range(cols):
+            g00 = img[y, x]
+
+            mod_weights = randomize_weights(weights, a)
+
+            # Quantize the pixel value
+            new_pixel = 1 if g00 > 0.5 else 0
+            img[y, x] = new_pixel
+            quant_error = g00 - new_pixel
+
+            # Propagate the quantization error using the modified weights
+            for (dx, dy), w in mod_weights.items():
+                new_x, new_y = x + dx, y + dy
+                if 0 <= new_x < cols and 0 <= new_y < rows:
+                    img[new_y, new_x] += quant_error * w
+
+    return img
 
 #%%
 """
@@ -101,7 +164,7 @@ fpath_newapod_newsize = Path(str(fpath_newapod).replace(f"N={nPup:04d}", f"N={nP
 """
 ### filepaths to save results
 """
-fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.1/').resolve()
+fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.2/').resolve()
 # filename of the 2D apodizations (initial and binary) 
 fname_apod2d_ini = str_newpod + '_initial'
 fname_apod2d_bin = str_newpod + '_binary'
@@ -176,7 +239,14 @@ apod2d_ini = np.pad(normscaledapod, (dSub_nPts-nPupBis)//2)
 """
 ### Floyd Steinberg algorithm  
 """
-apod2d_bin_tmp = floyd_steinberg(normscaledapod)
+
+
+if random_floyd_steinberg:
+    print('randomized floyd steinberg dithering')
+    apod2d_bin_tmp = randomized_floyd_steinberg_dithering(normscaledapod, 1.0)
+else:
+    print('standard floyd steinberg dithering')
+    apod2d_bin_tmp = floyd_steinberg(normscaledapod)
 
 if do_fits:
     fits.writeto(fpath_newapod_newsize, apod2d_bin_tmp, overwrite=True)

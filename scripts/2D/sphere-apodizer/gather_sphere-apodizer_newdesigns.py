@@ -42,7 +42,7 @@ nPupAll_h = 1700
 """
 ### Directory
 """
-fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.1/').resolve()
+fdir_apod = Path('/Users/mndiaye/Nextcloud/SPHERE_upgrade/WP_corono/specifications/1.3.2/').resolve()
 
 #%%
 """
